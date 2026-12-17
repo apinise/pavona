@@ -100,6 +100,10 @@ module kmac_app
   // To status
   output logic app_active_o,
 
+  // The entropy_fast_process bit is forced to 0 when recovering an error state.
+  input  logic entropy_fast_process_i,
+  output logic entropy_fast_process_o,
+
   // Status
   // - entropy_ready_i: Entropy configured by SW. It is used to check if App
   //                    is OK to request.
@@ -383,6 +387,10 @@ module kmac_app
     else         fsm_digest_done_q <= fsm_digest_done_d;
   end
 
+  // Force the entropy_fast_process bit to 0 when recovering from error.
+  logic disable_entropy_fast_process;
+  assign entropy_fast_process_o = disable_entropy_fast_process ? 1'b0 : entropy_fast_process_i;
+
   /////////
   // FSM //
   /////////
@@ -431,6 +439,8 @@ module kmac_app
     digest_valid = 1'b 0;
     incr_permutation_ctr = 1'b 0;
     reset_permutation_ctr = 1'b 0;
+
+    disable_entropy_fast_process = 1'b 0;
 
     unique case (st)
       StIdle: begin
@@ -727,6 +737,14 @@ module kmac_app
         sparse_fsm_error_o = 1'b 1;
       end
     endcase
+
+    // Enforce the entropy_fast_process bit is set to 0 for the duration of the error handling.
+    // This ensures the hashing updates the PRNG and hence the masking is fully enabled. This
+    // in turn ensures that no improperly masked hashing operation can be triggered by an
+    // adversary.
+    disable_entropy_fast_process =
+        st inside {StKeyMgrErrKeyNotValid, StError, StErrorAwaitSw, StErrorAwaitApp,
+                   StErrorWaitAbsorbed};
 
     // SEC_CM: FSM.GLOBAL_ESC, FSM.LOCAL_ESC
     // Unconditionally jump into the terminal error state

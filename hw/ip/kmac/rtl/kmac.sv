@@ -306,6 +306,7 @@ module kmac
 
   logic entropy_ready;
   entropy_mode_e entropy_mode;
+  logic reg_entropy_fast_process;
   logic entropy_fast_process;
 
   prim_mubi_pkg::mubi4_t entropy_configured;
@@ -547,7 +548,7 @@ module kmac
   assign entropy_ready = reg2hw.cfg_shadowed.entropy_ready.q
                        & reg2hw.cfg_shadowed.entropy_ready.qe;
   assign entropy_mode  = entropy_mode_e'(reg2hw.cfg_shadowed.entropy_mode.q);
-  assign entropy_fast_process = reg2hw.cfg_shadowed.entropy_fast_process.q;
+  assign reg_entropy_fast_process = reg2hw.cfg_shadowed.entropy_fast_process.q;
 
   // msg_mask_en turns on the message LFSR when KMAC is enabled.
   assign cfg_msg_mask = reg2hw.cfg_shadowed.msg_mask.q;
@@ -1119,6 +1120,9 @@ module kmac
     .absorbed_o (app_absorbed),  // to SW
 
     .app_active_o(app_active),
+
+    .entropy_fast_process_i(reg_entropy_fast_process),
+    .entropy_fast_process_o(entropy_fast_process),
 
     .error_i         (sha3_err.valid),
     .err_processed_i (err_processed),
